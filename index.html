@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Business Valuation Calculator</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <h1>Business Valuation Calculator</h1>
+      <p>Estimate what a business is worth using three standard valuation methods</p>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- INPUT PANEL -->
+    <section class="panel input-panel">
+      <h2>Financial Inputs</h2>
+
+      <div class="field">
+        <label for="businessName">Business Name <span class="optional">(optional)</span></label>
+        <input type="text" id="businessName" placeholder="e.g. Acme Manufacturing LLC">
+      </div>
+
+      <fieldset class="group">
+        <legend>Core Financials</legend>
+
+        <div class="field">
+          <label for="annualRevenue">Annual Revenue ($)</label>
+          <input type="number" id="annualRevenue" min="0" step="1000" placeholder="1000000">
+        </div>
+
+        <div class="field">
+          <label for="netIncome">Annual Net Income ($)</label>
+          <input type="number" id="netIncome" min="0" step="1000" placeholder="150000">
+        </div>
+
+        <div class="field">
+          <label for="ebitda">EBITDA ($)
+            <span class="hint">Earnings before interest, taxes, depreciation &amp; amortization</span>
+          </label>
+          <input type="number" id="ebitda" min="0" step="1000" placeholder="200000">
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Balance Sheet (for Asset-Based Method)</legend>
+
+        <div class="field">
+          <label for="totalAssets">Total Assets ($)</label>
+          <input type="number" id="totalAssets" min="0" step="1000" placeholder="800000">
+        </div>
+
+        <div class="field">
+          <label for="totalLiabilities">Total Liabilities ($)</label>
+          <input type="number" id="totalLiabilities" min="0" step="1000" placeholder="250000">
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Discounted Cash Flow (DCF) Assumptions</legend>
+
+        <div class="field">
+          <label for="growthRate">Annual Cash Flow Growth Rate (%)</label>
+          <input type="number" id="growthRate" step="0.1" placeholder="8">
+        </div>
+
+        <div class="field">
+          <label for="discountRate">Discount Rate / WACC (%)
+            <span class="hint">Required rate of return reflecting business risk</span>
+          </label>
+          <input type="number" id="discountRate" step="0.1" placeholder="12">
+        </div>
+
+        <div class="field">
+          <label for="terminalGrowth">Terminal Growth Rate (%)
+            <span class="hint">Long-term growth after the projection period</span>
+          </label>
+          <input type="number" id="terminalGrowth" step="0.1" placeholder="3">
+        </div>
+
+        <div class="field">
+          <label for="projectionYears">Projection Period (years)</label>
+          <input type="number" id="projectionYears" min="1" max="15" step="1" placeholder="5">
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Market Multiple Assumptions</legend>
+
+        <div class="field">
+          <label for="ebitdaMultiple">Industry EV/EBITDA Multiple (x)
+            <span class="hint">Based on comparable company / industry transactions</span>
+          </label>
+          <input type="number" id="ebitdaMultiple" min="0" step="0.1" placeholder="4">
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button id="calculateBtn" type="button">Calculate Valuation</button>
+        <button id="resetBtn" type="button" class="secondary">Reset</button>
+      </div>
+      <p id="errorMsg" class="error" role="alert" aria-live="polite"></p>
+    </section>
+
+    <!-- RESULTS PANEL -->
+    <section class="panel results-panel" id="resultsPanel" hidden>
+      <h2 id="resultsHeading">Valuation Results</h2>
+
+      <div class="results-grid">
+        <article class="result-card" id="card-dcf">
+          <h3>Discounted Cash Flow</h3>
+          <p class="value" id="val-dcf">$0</p>
+          <p class="desc">Present value of projected future cash flows plus a discounted terminal value.</p>
+        </article>
+
+        <article class="result-card" id="card-multiple">
+          <h3>Market / EBITDA Multiple</h3>
+          <p class="value" id="val-multiple">$0</p>
+          <p class="desc">EBITDA multiplied by an industry-comparable valuation multiple.</p>
+        </article>
+
+        <article class="result-card" id="card-asset">
+          <h3>Asset-Based (Net Asset Value)</h3>
+          <p class="value" id="val-asset">$0</p>
+          <p class="desc">Total assets minus total liabilities.</p>
+        </article>
+      </div>
+
+      <div class="summary-card">
+        <h3>Average Estimated Value</h3>
+        <p class="value large" id="val-average">$0</p>
+        <p class="desc">Simple average of the three methods above. Use professional judgment to weight the method most appropriate for this business.</p>
+      </div>
+
+      <div class="chart-wrap">
+        <h3>Method Comparison</h3>
+        <div id="chart" class="chart"></div>
+      </div>
+
+      <details class="breakdown">
+        <summary>DCF Year-by-Year Breakdown</summary>
+        <table id="dcfTable">
+          <thead>
+            <tr><th>Year</th><th>Projected Cash Flow</th><th>Present Value</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </details>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>This tool provides illustrative estimates for educational purposes and does not constitute financial, tax, or investment advice.</p>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
