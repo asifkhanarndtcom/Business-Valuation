@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <header class="app-header">
+  <header class="app-header no-print">
     <div class="header-inner">
       <h1>Business Valuation Calculator</h1>
       <p>Estimate what a business is worth using three standard valuation methods</p>
@@ -16,13 +16,37 @@
 
   <main class="layout">
     <!-- INPUT PANEL -->
-    <section class="panel input-panel">
+    <section class="panel input-panel no-print">
       <h2>Financial Inputs</h2>
 
       <div class="field">
         <label for="businessName">Business Name <span class="optional">(optional)</span></label>
         <input type="text" id="businessName" placeholder="e.g. Acme Manufacturing LLC">
       </div>
+
+      <fieldset class="group">
+        <legend>Saved Scenarios</legend>
+
+        <div class="field scenario-save-row">
+          <label for="scenarioName">Scenario Name</label>
+          <div class="inline-row">
+            <input type="text" id="scenarioName" placeholder="e.g. Base Case">
+            <button id="saveScenarioBtn" type="button" class="secondary">Save</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="scenarioSelect">Load Saved Scenario</label>
+          <div class="inline-row">
+            <select id="scenarioSelect">
+              <option value="">-- No scenarios saved --</option>
+            </select>
+            <button id="loadScenarioBtn" type="button" class="secondary">Load</button>
+            <button id="deleteScenarioBtn" type="button" class="secondary danger">Delete</button>
+          </div>
+        </div>
+        <p id="scenarioMsg" class="hint" role="status" aria-live="polite"></p>
+      </fieldset>
 
       <fieldset class="group">
         <legend>Core Financials</legend>
@@ -98,6 +122,26 @@
         </div>
       </fieldset>
 
+      <fieldset class="group">
+        <legend>Valuation Weighting <span class="optional">(optional)</span></legend>
+        <p class="hint weighting-hint">Give each method a relative weight to compute a weighted average. Leave blank for an equal-weighted average. Values don't need to add up to 100 — they're normalized automatically.</p>
+
+        <div class="field">
+          <label for="weightDcf">DCF Weight</label>
+          <input type="number" id="weightDcf" min="0" step="1" placeholder="1">
+        </div>
+
+        <div class="field">
+          <label for="weightMultiple">Market Multiple Weight</label>
+          <input type="number" id="weightMultiple" min="0" step="1" placeholder="1">
+        </div>
+
+        <div class="field">
+          <label for="weightAsset">Asset-Based Weight</label>
+          <input type="number" id="weightAsset" min="0" step="1" placeholder="1">
+        </div>
+      </fieldset>
+
       <div class="actions">
         <button id="calculateBtn" type="button">Calculate Valuation</button>
         <button id="resetBtn" type="button" class="secondary">Reset</button>
@@ -107,7 +151,11 @@
 
     <!-- RESULTS PANEL -->
     <section class="panel results-panel" id="resultsPanel" hidden>
-      <h2 id="resultsHeading">Valuation Results</h2>
+      <div class="results-header">
+        <h2 id="resultsHeading">Valuation Results</h2>
+        <button id="exportPdfBtn" type="button" class="secondary no-print">Export PDF</button>
+      </div>
+      <p id="printSubheading" class="print-only"></p>
 
       <div class="results-grid">
         <article class="result-card" id="card-dcf">
@@ -130,9 +178,9 @@
       </div>
 
       <div class="summary-card">
-        <h3>Average Estimated Value</h3>
+        <h3 id="averageHeading">Weighted Average Estimated Value</h3>
         <p class="value large" id="val-average">$0</p>
-        <p class="desc">Simple average of the three methods above. Use professional judgment to weight the method most appropriate for this business.</p>
+        <p class="desc" id="averageDesc">Equal-weighted average of the three methods above. Use professional judgment to weight the method most appropriate for this business.</p>
       </div>
 
       <div class="chart-wrap">
@@ -152,7 +200,7 @@
     </section>
   </main>
 
-  <footer class="app-footer">
+  <footer class="app-footer no-print">
     <p>This tool provides illustrative estimates for educational purposes and does not constitute financial, tax, or investment advice.</p>
   </footer>
 

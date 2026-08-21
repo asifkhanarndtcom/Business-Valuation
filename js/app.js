@@ -2,6 +2,7 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+  const STORAGE_KEY = "businessValuationScenarios";
 
   const inputs = {
     businessName: $("businessName"),
@@ -15,7 +16,13 @@
     terminalGrowth: $("terminalGrowth"),
     projectionYears: $("projectionYears"),
     ebitdaMultiple: $("ebitdaMultiple"),
+    weightDcf: $("weightDcf"),
+    weightMultiple: $("weightMultiple"),
+    weightAsset: $("weightAsset"),
   };
+
+  const scenarioNameInput = $("scenarioName");
+  const scenarioSelect = $("scenarioSelect");
 
   const currency = new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -23,11 +30,27 @@
     maximumFractionDigits: 0,
   });
 
+  const dateFormatter = new Intl.DateTimeFormat("en-US", {
+    dateStyle: "long",
+    timeStyle: "short",
+  });
+
   function num(field, fallback = 0) {
     const raw = inputs[field].value.trim();
     if (raw === "") return fallback;
     const n = Number(raw);
     return Number.isFinite(n) ? n : NaN;
+  }
+
+  function pct(weight) {
+    return `${Math.round(weight * 100)}%`;
+  }
+
+  function normalizeWeights(wDcf, wMultiple, wAsset) {
+    const raw = [wDcf, wMultiple, wAsset].map((w) => (Number.isFinite(w) && w > 0 ? w : 0));
+    const sum = raw.reduce((a, b) => a + b, 0);
+    if (sum <= 0) return [1 / 3, 1 / 3, 1 / 3];
+    return raw.map((w) => w / sum);
   }
 
   function calculateDCF({ ebitda, netIncome, growthRate, discountRate, terminalGrowth, years }) {
@@ -77,14 +100,14 @@
       row.className = "chart-row";
 
       const label = document.createElement("span");
-      label.textContent = r.label;
+      label.textContent = `${r.label} (${pct(r.weight)})`;
 
       const track = document.createElement("div");
       track.className = "chart-bar-track";
       const fill = document.createElement("div");
       fill.className = "chart-bar-fill";
-      const pct = Math.max(0, Math.min(100, (r.value / max) * 100));
-      fill.style.width = pct + "%";
+      const barPct = Math.max(0, Math.min(100, (r.value / max) * 100));
+      fill.style.width = barPct + "%";
       track.appendChild(fill);
 
       const valueEl = document.createElement("span");
@@ -112,6 +135,10 @@
     $("errorMsg").textContent = message || "";
   }
 
+  function setScenarioMsg(message) {
+    $("scenarioMsg").textContent = message || "";
+  }
+
   function calculate() {
     setError("");
 
@@ -126,6 +153,9 @@
       terminalGrowth: num("terminalGrowth"),
       years: num("projectionYears", 5),
       multiple: num("ebitdaMultiple"),
+      weightDcf: num("weightDcf", 1),
+      weightMultiple: num("weightMultiple", 1),
+      weightAsset: num("weightAsset", 1),
     };
 
     for (const [key, val] of Object.entries(values)) {
@@ -168,22 +198,40 @@
     const multipleBase = values.ebitda > 0 ? values.ebitda : values.netIncome;
     const marketValue = calculateMarketMultiple({ ebitda: multipleBase, multiple: values.multiple });
     const assetValue = calculateAssetBased(values);
-
     const dcfValue = dcfResult.totalValue;
-    const average = (dcfValue + marketValue + assetValue) / 3;
+
+    const weights = normalizeWeights(values.weightDcf, values.weightMultiple, values.weightAsset);
+    const weightedAverage = dcfValue * weights[0] + marketValue * weights[1] + assetValue * weights[2];
+
+    const weightsEntered = ["weightDcf", "weightMultiple", "weightAsset"].some(
+      (id) => inputs[id].value.trim() !== ""
+    );
 
     $("val-dcf").textContent = currency.format(dcfValue);
     $("val-multiple").textContent = currency.format(marketValue);
     $("val-asset").textContent = currency.format(assetValue);
-    $("val-average").textContent = currency.format(average);
+    $("val-average").textContent = currency.format(weightedAverage);
+
+    if (weightsEntered) {
+      $("averageHeading").textContent = "Weighted Average Estimated Value";
+      $("averageDesc").textContent =
+        `Weighted using DCF ${pct(weights[0])}, Market Multiple ${pct(weights[1])}, ` +
+        `Asset-Based ${pct(weights[2])}. Adjust the weights in "Valuation Weighting" to fit this business.`;
+    } else {
+      $("averageHeading").textContent = "Average Estimated Value";
+      $("averageDesc").textContent =
+        "Equal-weighted average of the three methods above. Set custom weights under " +
+        '"Valuation Weighting" to emphasize the method most appropriate for this business.';
+    }
 
     const name = inputs.businessName.value.trim();
     $("resultsHeading").textContent = name ? `Valuation Results — ${name}` : "Valuation Results";
+    $("printSubheading").textContent = `Report generated ${dateFormatter.format(new Date())}`;
 
     renderChart([
-      { label: "DCF", value: dcfValue },
-      { label: "Market Multiple", value: marketValue },
-      { label: "Asset-Based", value: assetValue },
+      { label: "DCF", value: dcfValue, weight: weights[0] },
+      { label: "Market Multiple", value: marketValue, weight: weights[1] },
+      { label: "Asset-Based", value: assetValue, weight: weights[2] },
     ]);
 
     renderDcfTable(dcfResult.rows);
@@ -198,10 +246,147 @@
     $("resultsPanel").hidden = true;
   }
 
+  // --- Saved scenarios (persisted in localStorage) ---
+
+  function getScenarios() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function persistScenarios(list) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    } catch (err) {
+      setScenarioMsg("Could not save — browser storage is unavailable.");
+    }
+  }
+
+  function renderScenarioOptions(selectedId) {
+    const scenarios = getScenarios().slice().sort((a, b) => a.name.localeCompare(b.name));
+    scenarioSelect.innerHTML = "";
+
+    if (scenarios.length === 0) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "-- No scenarios saved --";
+      scenarioSelect.appendChild(opt);
+      scenarioSelect.disabled = true;
+      return;
+    }
+
+    scenarioSelect.disabled = false;
+    scenarios.forEach((s) => {
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = s.name;
+      scenarioSelect.appendChild(opt);
+    });
+
+    if (selectedId) scenarioSelect.value = selectedId;
+  }
+
+  function saveScenario() {
+    const name = scenarioNameInput.value.trim();
+    if (!name) {
+      setScenarioMsg("Enter a name to save this scenario.");
+      return;
+    }
+
+    const data = {};
+    Object.keys(inputs).forEach((key) => {
+      data[key] = inputs[key].value;
+    });
+
+    const scenarios = getScenarios();
+    const existingIndex = scenarios.findIndex((s) => s.name.toLowerCase() === name.toLowerCase());
+    const record = {
+      id: existingIndex >= 0 ? scenarios[existingIndex].id : `scn_${Date.now()}`,
+      name,
+      savedAt: new Date().toISOString(),
+      data,
+    };
+
+    if (existingIndex >= 0) {
+      scenarios[existingIndex] = record;
+    } else {
+      scenarios.push(record);
+    }
+
+    persistScenarios(scenarios);
+    renderScenarioOptions(record.id);
+    scenarioNameInput.value = "";
+    setScenarioMsg(`Saved "${name}".`);
+  }
+
+  function loadScenario() {
+    const id = scenarioSelect.value;
+    if (!id) {
+      setScenarioMsg("Select a scenario to load.");
+      return;
+    }
+
+    const record = getScenarios().find((s) => s.id === id);
+    if (!record) {
+      setScenarioMsg("That scenario could not be found.");
+      return;
+    }
+
+    Object.keys(inputs).forEach((key) => {
+      if (record.data[key] !== undefined) inputs[key].value = record.data[key];
+    });
+
+    setError("");
+    setScenarioMsg(`Loaded "${record.name}".`);
+  }
+
+  function deleteScenario() {
+    const id = scenarioSelect.value;
+    if (!id) {
+      setScenarioMsg("Select a scenario to delete.");
+      return;
+    }
+
+    const scenarios = getScenarios();
+    const record = scenarios.find((s) => s.id === id);
+    persistScenarios(scenarios.filter((s) => s.id !== id));
+    renderScenarioOptions();
+    setScenarioMsg(record ? `Deleted "${record.name}".` : "Scenario deleted.");
+  }
+
+  // --- PDF export (browser print-to-PDF) ---
+
+  let detailsWasOpen = false;
+  const breakdownEl = document.querySelector(".breakdown");
+
+  window.addEventListener("beforeprint", () => {
+    if (breakdownEl) {
+      detailsWasOpen = breakdownEl.open;
+      breakdownEl.open = true;
+    }
+  });
+
+  window.addEventListener("afterprint", () => {
+    if (breakdownEl) breakdownEl.open = detailsWasOpen;
+  });
+
+  function exportPdf() {
+    window.print();
+  }
+
+  // --- Wiring ---
+
   $("calculateBtn").addEventListener("click", calculate);
   $("resetBtn").addEventListener("click", reset);
+  $("saveScenarioBtn").addEventListener("click", saveScenario);
+  $("loadScenarioBtn").addEventListener("click", loadScenario);
+  $("deleteScenarioBtn").addEventListener("click", deleteScenario);
+  $("exportPdfBtn").addEventListener("click", exportPdf);
 
-  document.querySelectorAll(".input-panel input").forEach((el) => {
+  document.querySelectorAll(".input-panel input[type='number'], .input-panel input[type='text']:not(#scenarioName)").forEach((el) => {
     el.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
@@ -209,4 +394,13 @@
       }
     });
   });
+
+  scenarioNameInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      saveScenario();
+    }
+  });
+
+  renderScenarioOptions();
 })();
